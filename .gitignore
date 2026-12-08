@@ -1,0 +1,12 @@
+# Local / build / temp artifacts
+.vercel/
+node_modules/
+tools/__pycache__/
+*.pyc
+docs/blender-build.log
+.DS_Store
+Thumbs.db
+
+# Large Blender authoring files (game uses exported assets/models/*.glb)
+assets/blender/*.blend
+assets/blender/*.blend1
