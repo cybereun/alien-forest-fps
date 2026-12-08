@@ -1,0 +1,9 @@
+.git
+assets/blender
+docs
+tools
+tests
+README.md
+START-GAME.cmd
+launch.ps1
+package.json
