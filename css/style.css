@@ -26,6 +26,9 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
   background: #030712;
   color: var(--text-main);
   font-family: 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
@@ -1050,4 +1053,349 @@ html, body {
   .controls-grid { grid-template-columns: 1fr; }
   .stage-buttons { grid-template-columns: 1fr; }
   .hud-weapon-dock { bottom: 130px; }
+}
+
+/* ==================== MOBILE LANDSCAPE TOUCH CONTROLS ==================== */
+#mobile-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+  touch-action: none;
+}
+
+#touch-joy-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 44vw;
+  height: 68vh;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#touch-joy-base {
+  position: absolute;
+  left: max(26px, env(safe-area-inset-left, 20px));
+  bottom: max(22px, env(safe-area-inset-bottom, 16px));
+  width: 126px;
+  height: 126px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 242, 255, 0.12), rgba(7, 18, 34, 0.56));
+  border: 2px solid rgba(56, 242, 255, 0.45);
+  box-shadow: 0 0 22px rgba(0, 0, 0, 0.45), inset 0 0 16px rgba(56, 242, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#touch-joy-base.sprinting {
+  border-color: var(--amber);
+  box-shadow: 0 0 24px rgba(255, 184, 77, 0.45);
+}
+
+#touch-joy-knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #8bf7ff, #0ea5e9 70%, #0369a1);
+  border: 2px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  transform: translate(0px, 0px);
+  will-change: transform;
+}
+
+.joy-sprint-tag {
+  position: absolute;
+  top: -20px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: rgba(255, 210, 120, 0.75);
+  pointer-events: none;
+}
+
+#touch-aim-zone {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 56vw;
+  height: 100vh;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.m-top-btn {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top, 10px));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  background: rgba(7, 15, 28, 0.78);
+  border: 1px solid rgba(56, 242, 255, 0.48);
+  color: #eaf7ff;
+  border-radius: 99px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  backdrop-filter: blur(6px);
+}
+
+.m-action-cluster {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right, 16px));
+  bottom: max(16px, env(safe-area-inset-bottom, 14px));
+  width: 215px;
+  height: 185px;
+  pointer-events: none;
+}
+
+.m-btn {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 242, 255, 0.55);
+  background: rgba(8, 20, 38, 0.72);
+  color: #f0f9ff;
+  font-size: 17px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+.m-btn span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.m-btn:active, .m-btn.pressed {
+  transform: scale(0.92);
+  filter: brightness(1.25);
+}
+
+.m-btn.m-fire {
+  right: 8px;
+  bottom: 8px;
+  width: 82px;
+  height: 82px;
+  font-size: 24px;
+  background: radial-gradient(circle, rgba(255, 59, 92, 0.85), rgba(185, 16, 44, 0.88));
+  border-color: #ff99ac;
+  box-shadow: 0 0 24px rgba(255, 59, 92, 0.55);
+}
+.m-btn.m-zoom {
+  right: 98px;
+  bottom: 66px;
+  width: 58px;
+  height: 58px;
+  border-color: var(--cyan);
+}
+.m-btn.m-zoom.active {
+  background: rgba(14, 165, 233, 0.85);
+  box-shadow: 0 0 18px rgba(56, 242, 255, 0.7);
+}
+.m-btn.m-jump {
+  right: 12px;
+  bottom: 104px;
+  width: 58px;
+  height: 58px;
+  border-color: var(--emerald);
+}
+.m-btn.m-reload {
+  right: 100px;
+  bottom: 4px;
+  width: 52px;
+  height: 52px;
+  font-size: 15px;
+}
+.m-btn.m-sprint {
+  right: 158px;
+  bottom: 8px;
+  width: 50px;
+  height: 50px;
+  font-size: 15px;
+  border-color: var(--amber);
+}
+.m-btn.m-sprint.active {
+  background: rgba(245, 158, 11, 0.82);
+  color: #09111c;
+}
+.m-btn.m-weapon {
+  right: 76px;
+  bottom: 130px;
+  width: 50px;
+  height: 50px;
+  font-size: 15px;
+}
+
+/* Portrait Rotation Guide Overlay */
+#rotate-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(10, 28, 52, 0.96), rgba(2, 6, 16, 0.99));
+  padding: 24px;
+  text-align: center;
+}
+.rotate-card {
+  max-width: 340px;
+  background: rgba(8, 20, 38, 0.92);
+  border: 1px solid rgba(56, 242, 255, 0.5);
+  border-radius: 18px;
+  padding: 28px 24px;
+  box-shadow: 0 16px 46px rgba(0, 0, 0, 0.7);
+}
+.rotate-phone-icon {
+  font-size: 52px;
+  margin-bottom: 14px;
+  display: inline-block;
+  animation: tiltPhone 1.8s ease-in-out infinite;
+}
+.rotate-card h2 {
+  font-size: 20px;
+  color: var(--cyan);
+  margin-bottom: 10px;
+}
+.rotate-card p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #cde7f9;
+}
+@keyframes tiltPhone {
+  0%, 100% { transform: rotate(0deg); }
+  45%, 65% { transform: rotate(-90deg); }
+}
+
+/* ==================== MOBILE LANDSCAPE COMPACT HUD ==================== */
+body.mobile-mode #hud {
+  z-index: 24;
+}
+body.mobile-mode .hud-panel {
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+body.mobile-mode .hud-panel.top-left {
+  top: max(8px, env(safe-area-inset-top, 8px));
+  left: max(10px, env(safe-area-inset-left, 10px));
+  min-width: 175px;
+}
+body.mobile-mode .hud-stage-badge { font-size: 10px; }
+body.mobile-mode .hud-objective { font-size: 12px; margin-top: 3px; }
+body.mobile-mode .hud-score-row { font-size: 10px; margin-top: 3px; }
+body.mobile-mode .hud-score-row strong { font-size: 11px; }
+
+/* Move Health/Shield compactly under Top-Left so Bottom-Left is 100% open for Joystick! */
+body.mobile-mode .hud-panel.bottom-left {
+  top: max(76px, calc(env(safe-area-inset-top, 8px) + 68px));
+  bottom: auto;
+  left: max(10px, env(safe-area-inset-left, 10px));
+  width: 175px;
+  gap: 4px;
+}
+body.mobile-mode .vital-label { width: 42px; font-size: 9px; }
+body.mobile-mode .vital-bar-wrap { height: 7px; }
+body.mobile-mode .vital-num { font-size: 11px; width: 24px; }
+
+/* Compact Bio-Radar Top-Right */
+body.mobile-mode .hud-panel.top-right {
+  top: max(8px, env(safe-area-inset-top, 8px));
+  right: max(10px, env(safe-area-inset-right, 10px));
+  padding: 5px;
+  gap: 3px;
+}
+body.mobile-mode #radar-canvas {
+  width: 82px;
+  height: 82px;
+}
+body.mobile-mode .radar-label { font-size: 8px; }
+body.mobile-mode .bgm-pill { font-size: 9px; max-width: 110px; padding: 2px 7px; }
+
+/* Move Ammo readout cleanly under Radar so Right Action Cluster never overlaps! */
+body.mobile-mode .hud-panel.bottom-right {
+  top: max(136px, calc(env(safe-area-inset-top, 8px) + 128px));
+  bottom: auto;
+  right: max(10px, env(safe-area-inset-right, 10px));
+  min-width: 115px;
+  padding: 5px 9px;
+}
+body.mobile-mode .ammo-weapon-name { font-size: 9px; }
+body.mobile-mode .ammo-display { font-size: 20px; margin: 1px 0; }
+body.mobile-mode .ammo-slash, body.mobile-mode #hud-ammo-max { font-size: 13px; }
+body.mobile-mode .controls-mini { display: none; }
+
+/* Make Weapon Slots tappable at bottom center between joystick & action buttons */
+body.mobile-mode .hud-weapon-dock {
+  bottom: max(10px, env(safe-area-inset-bottom, 8px));
+  pointer-events: auto;
+  z-index: 24;
+}
+body.mobile-mode .weapon-dock-hint { display: none; }
+body.mobile-mode .weapon-slots { gap: 5px; }
+body.mobile-mode .weapon-slot {
+  padding: 5px 8px;
+  font-size: 10px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+body.mobile-mode .w-key { width: 15px; height: 15px; font-size: 9px; }
+
+body.mobile-mode #kill-feed {
+  top: 46px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  align-items: center;
+}
+body.mobile-mode .kill-item { font-size: 10px; padding: 3px 8px; }
+
+body.mobile-mode #boss-hud {
+  top: 42px;
+  width: min(300px, 44vw);
+  padding: 6px 10px;
+}
+body.mobile-mode .boss-title { font-size: 11px; margin-bottom: 4px; }
+body.mobile-mode .boss-sub { display: none; }
+
+body.mobile-mode #voice-comms {
+  bottom: 54px;
+  padding: 6px 12px;
+}
+body.mobile-mode .voice-text { font-size: 13px; }
+body.mobile-mode .scope-telemetry { padding: 7px 10px; }
+body.mobile-mode .tele-val { font-size: 12px; }
+body.mobile-mode .scope-hint { bottom: 56px; font-size: 11px; }
+body.mobile-mode #lock-hint { display: none !important; }
+
+/* Compact Title & Modal screens for short landscape phone viewports */
+@media (max-height: 520px) {
+  .overlay-screen { align-items: flex-start; padding: 10px 16px; }
+  .title-card, .modal-card { padding: 14px 20px; border-radius: 14px; }
+  .title-main { font-size: 30px; letter-spacing: 3px; margin-bottom: 2px; }
+  .title-sub { font-size: 12px; margin-bottom: 10px; }
+  .title-eyebrow { font-size: 10px; margin-bottom: 4px; }
+  .controls-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .ctrl-item { padding: 5px 7px; font-size: 10px; gap: 6px; }
+  .ctrl-item kbd { min-width: auto; font-size: 10px; padding: 2px 5px; }
+  .stage-select-box { margin-bottom: 10px; }
+  .stage-select-label { margin-bottom: 5px; font-size: 11px; }
+  .stage-buttons { grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .stage-pick-btn { padding: 7px 8px; }
+  .stage-pick-btn strong { font-size: 11px; }
+  .stage-pick-btn span { font-size: 10px; }
+  .primary-btn, .secondary-btn { padding: 9px 16px; font-size: 12px; }
+  .title-bgm-credit { margin-top: 8px; font-size: 10px; }
 }

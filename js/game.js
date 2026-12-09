@@ -36,7 +36,23 @@
   const scopeModeVal = document.getElementById('scope-mode-val');
   const scopeRangeVal = document.getElementById('scope-range-val');
   const scopeTargetVal = document.getElementById('scope-target-val');
+  const scopeHintText = document.getElementById('scope-hint-text');
   const floatingTexts = document.getElementById('floating-texts');
+
+  // Mobile Landscape Controls
+  const mobileControls = document.getElementById('mobile-controls');
+  const rotatePrompt = document.getElementById('rotate-prompt');
+  const touchJoyZone = document.getElementById('touch-joy-zone');
+  const touchJoyBase = document.getElementById('touch-joy-base');
+  const touchJoyKnob = document.getElementById('touch-joy-knob');
+  const touchAimZone = document.getElementById('touch-aim-zone');
+  const mBtnPause = document.getElementById('m-btn-pause');
+  const mBtnFire = document.getElementById('m-btn-fire');
+  const mBtnZoom = document.getElementById('m-btn-zoom');
+  const mBtnJump = document.getElementById('m-btn-jump');
+  const mBtnReload = document.getElementById('m-btn-reload');
+  const mBtnSprint = document.getElementById('m-btn-sprint');
+  const mBtnWeapon = document.getElementById('m-btn-weapon');
 
   const damageFlash = document.getElementById('damage-flash');
   const healFlash = document.getElementById('heal-flash');
@@ -181,6 +197,13 @@
     sensitivity: 1.0,
     currentFov: BASE_FOV,
 
+    // Mobile Landscape Multi-Touch State
+    isMobileMode: false,
+    touchMoveX: 0,
+    touchMoveY: 0,
+    touchJoySprint: false,
+    touchSprintToggle: false,
+
     // Stage combat stats
     stageKills: 0,
     totalKills: 0,
@@ -258,6 +281,7 @@
       state.stamina = 100;
       state.lastMouseX = null;
       state.lastMouseY = null;
+      resetMobileTouchInputs();
 
       state.isZoomed = false;
       state.currentFov = BASE_FOV;
@@ -293,7 +317,13 @@
       gameoverScreen.classList.add('hidden');
       hud.classList.remove('hidden');
       visorOverlay.classList.remove('hidden');
-      if (lockHint) lockHint.classList.remove('hidden');
+      if (state.isMobileMode) {
+        if (lockHint) lockHint.classList.add('hidden');
+        if (mobileControls) mobileControls.classList.remove('hidden');
+      } else {
+        if (lockHint) lockHint.classList.remove('hidden');
+        if (mobileControls) mobileControls.classList.add('hidden');
+      }
 
       // Spawn fixed white red-cross medkits & plasma ammo supply stations across the alien forest!
       enemyMgr.spawnStageSupplies();
@@ -329,7 +359,11 @@
       state.mode = 'playing';
       updateWeaponHud();
       updateObjectiveHud();
-      requestPointerLockSafe();
+      if (state.isMobileMode) {
+        tryMobileLandscapeFullscreen();
+      } else {
+        requestPointerLockSafe();
+      }
     } catch (err) {
       showTitleError('출격 초기화 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err));
       titleScreen.classList.remove('hidden');
@@ -422,6 +456,8 @@
     crosshair.classList.add('hidden');
     visorOverlay.classList.add('hidden');
     if (lockHint) lockHint.classList.add('hidden');
+    if (mobileControls) mobileControls.classList.add('hidden');
+    resetMobileTouchInputs();
     clearScreen.classList.remove('hidden');
   }
 
@@ -438,6 +474,8 @@
     crosshair.classList.add('hidden');
     visorOverlay.classList.add('hidden');
     if (lockHint) lockHint.classList.add('hidden');
+    if (mobileControls) mobileControls.classList.add('hidden');
+    resetMobileTouchInputs();
     gameoverScreen.classList.remove('hidden');
   }
 
@@ -485,7 +523,7 @@
 
   // Mouse Look (Up/Down/Left/Right) — works with Pointer Lock AND seamless free-move fallback
   document.addEventListener('mousemove', (e) => {
-    if (state.mode !== 'playing') return;
+    if (state.mode !== 'playing' || state.isMobileMode) return;
 
     // Scale sensitivity smoothly with telescopic zoom level for ultra-accurate sniping!
     const zoomScale = state.currentFov / BASE_FOV;
@@ -520,7 +558,7 @@
 
   // Mouse Buttons: Left (Fire), Middle (Weapon Select), Right (Telescopic Zoom Lens)
   window.addEventListener('mousedown', (e) => {
-    if (state.mode !== 'playing') return;
+    if (state.mode !== 'playing' || state.isMobileMode) return;
 
     // Re-lock pointer if somehow unlocked during playing
     if (document.pointerLockElement !== renderer.domElement) {
@@ -638,8 +676,10 @@
   });
   window.addEventListener('blur', () => {
     state.keys = {}; state.shiftHeld = false; state.mouseDownLeft = false;
+    resetMobileTouchInputs();
     if (state.mode === 'playing') {
       state.mode = 'paused'; setZoom(false, true); exitPointerLockSafe();
+      if (mobileControls) mobileControls.classList.add('hidden');
       pauseScreen.classList.remove('hidden');
     }
   });
@@ -647,6 +687,7 @@
   function setZoom(enabled, silent) {
     if (state.isZoomed === enabled) return;
     state.isZoomed = enabled;
+    if (mBtnZoom) mBtnZoom.classList.toggle('active', enabled);
 
     if (enabled) {
       scopeOverlay.classList.remove('hidden');
@@ -939,8 +980,21 @@
     if (state.keys.KeyD || state.keys.ArrowRight) move.add(right);
     if (state.keys.KeyA || state.keys.ArrowLeft) move.sub(right);
 
-    const isMoving = move.lengthSq() > 0.001;
-    const shiftPressed = !!(state.keys.ShiftLeft || state.keys.ShiftRight || state.shiftHeld);
+    // Blend analog mobile virtual joystick movement (supports partial tilt speed!)
+    if (Math.abs(state.touchMoveX) > 0.04 || Math.abs(state.touchMoveY) > 0.04) {
+      move.addScaledVector(forward, -state.touchMoveY);
+      move.addScaledVector(right, state.touchMoveX);
+    }
+
+    const moveMag = Math.min(1, move.length());
+    const isMoving = moveMag > 0.03;
+    const shiftPressed = !!(
+      state.keys.ShiftLeft ||
+      state.keys.ShiftRight ||
+      state.shiftHeld ||
+      state.touchJoySprint ||
+      state.touchSprintToggle
+    );
     if (shiftPressed && isMoving && state.isZoomed) {
       setZoom(false, true);
     }
@@ -957,7 +1011,7 @@
     const speed = state.isZoomed ? 5.6 : isSprinting ? 18.8 : 9.4;
 
     if (isMoving) {
-      move.normalize().multiplyScalar(speed * dt);
+      move.normalize().multiplyScalar(speed * moveMag * dt);
       state.playerPos.x += move.x;
       state.playerPos.z += move.z;
     }
@@ -1364,7 +1418,12 @@
   btnResume.addEventListener('click', () => {
     pauseScreen.classList.add('hidden');
     state.mode = 'playing';
-    requestPointerLockSafe();
+    if (state.isMobileMode) {
+      if (mobileControls) mobileControls.classList.remove('hidden');
+      tryMobileLandscapeFullscreen();
+    } else {
+      requestPointerLockSafe();
+    }
   });
 
   btnRestartStage.addEventListener('click', () => {
@@ -1375,12 +1434,14 @@
     state.mode = 'title';
     setZoom(false, true);
     exitPointerLockSafe();
+    resetMobileTouchInputs();
     enemyMgr.clear();
     weaponSys.clearProjectiles();
     hud.classList.add('hidden');
     crosshair.classList.add('hidden');
     visorOverlay.classList.add('hidden');
     if (lockHint) lockHint.classList.add('hidden');
+    if (mobileControls) mobileControls.classList.add('hidden');
     pauseScreen.classList.add('hidden');
     clearScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
@@ -1425,6 +1486,336 @@
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
     presentation.resize(window.innerWidth, window.innerHeight);
+    updateOrientationPrompt();
+  });
+  window.addEventListener('orientationchange', () => {
+    setTimeout(updateOrientationPrompt, 120);
+  });
+
+  // ==================== MOBILE LANDSCAPE MULTI-TOUCH CONTROLS ====================
+  let joyTouchId = null;
+  let joyOriginX = 0;
+  let joyOriginY = 0;
+  const JOY_MAX_RADIUS = 44;
+
+  let aimTouchId = null;
+  let aimLastX = 0;
+  let aimLastY = 0;
+
+  let fireTouchId = null;
+  let fireLastX = 0;
+  let fireLastY = 0;
+
+  function isLikelyMobileDevice() {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const touchCapable = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+    const mobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    return !!(coarse || (touchCapable && (mobileUA || Math.min(window.innerWidth, window.innerHeight) <= 920)));
+  }
+
+  function updateOrientationPrompt() {
+    if (!rotatePrompt) return;
+    const isPortrait = window.innerHeight > window.innerWidth;
+    if (state.isMobileMode && isPortrait) {
+      rotatePrompt.classList.remove('hidden');
+    } else {
+      rotatePrompt.classList.add('hidden');
+    }
+  }
+
+  function enableMobileMode() {
+    if (state.isMobileMode) {
+      updateOrientationPrompt();
+      return;
+    }
+    state.isMobileMode = true;
+    document.body.classList.add('mobile-mode');
+    if (scopeHintText) {
+      scopeHintText.textContent = '우측 [🎯 줌] 버튼으로 해제 · [🔥 발사]로 정밀 사격';
+    }
+    // Cap pixel ratio slightly on mobile GPUs for silky-smooth 60fps landscape action
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+    if (state.mode === 'playing') {
+      if (lockHint) lockHint.classList.add('hidden');
+      if (mobileControls) mobileControls.classList.remove('hidden');
+    }
+    updateOrientationPrompt();
+  }
+
+  function tryMobileLandscapeFullscreen() {
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement) {
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) {
+          const p = req.call(el);
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              if (screen.orientation && typeof screen.orientation.lock === 'function') {
+                screen.orientation.lock('landscape').catch(() => {});
+              }
+            }).catch(() => {});
+          }
+        }
+      } else if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch (e) {
+      // iOS Safari & some browsers ignore fullscreen/orientation lock gracefully
+    }
+  }
+
+  function resetMobileTouchInputs() {
+    joyTouchId = null;
+    aimTouchId = null;
+    fireTouchId = null;
+    state.touchMoveX = 0;
+    state.touchMoveY = 0;
+    state.touchJoySprint = false;
+    state.touchSprintToggle = false;
+    state.mouseDownLeft = false;
+    if (touchJoyKnob) touchJoyKnob.style.transform = 'translate(0px, 0px)';
+    if (touchJoyBase) touchJoyBase.classList.remove('sprinting');
+    if (mBtnFire) mBtnFire.classList.remove('pressed');
+    if (mBtnSprint) mBtnSprint.classList.remove('active');
+    if (mBtnZoom) mBtnZoom.classList.toggle('active', state.isZoomed);
+  }
+
+  function applyTouchAimDelta(dx, dy) {
+    const zoomScale = state.currentFov / BASE_FOV;
+    const sens = 0.0046 * state.sensitivity * zoomScale;
+    state.yaw -= dx * sens;
+    state.pitch -= dy * sens;
+    const maxPitch = Math.PI * 0.455;
+    state.pitch = Math.max(-maxPitch, Math.min(maxPitch, state.pitch));
+  }
+
+  function findTouchById(touchList, id) {
+    for (let i = 0; i < touchList.length; i++) {
+      if (touchList[i].identifier === id) return touchList[i];
+    }
+    return null;
+  }
+
+  function updateJoystickFromPoint(clientX, clientY) {
+    let dx = clientX - joyOriginX;
+    let dy = clientY - joyOriginY;
+    const dist = Math.hypot(dx, dy);
+    if (dist > JOY_MAX_RADIUS) {
+      dx = (dx / dist) * JOY_MAX_RADIUS;
+      dy = (dy / dist) * JOY_MAX_RADIUS;
+    }
+    state.touchMoveX = dx / JOY_MAX_RADIUS;
+    state.touchMoveY = dy / JOY_MAX_RADIUS;
+    // Auto-sprint when pushing the virtual thumbstick strongly forward!
+    state.touchJoySprint = state.touchMoveY < -0.82;
+    if (touchJoyKnob) {
+      touchJoyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    }
+    if (touchJoyBase) {
+      touchJoyBase.classList.toggle('sprinting', state.touchJoySprint || state.touchSprintToggle);
+    }
+  }
+
+  // Auto-detect mobile/tablet immediately + on first touch anywhere
+  if (isLikelyMobileDevice()) {
+    enableMobileMode();
+  }
+  window.addEventListener('touchstart', () => {
+    if (!state.isMobileMode) enableMobileMode();
+  }, { passive: true, once: true });
+
+  // 1) Left Virtual Analog Joystick
+  if (touchJoyZone && touchJoyBase) {
+    touchJoyZone.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      if (joyTouchId !== null) return;
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      const rect = touchJoyBase.getBoundingClientRect();
+      joyOriginX = rect.left + rect.width * 0.5;
+      joyOriginY = rect.top + rect.height * 0.5;
+      updateJoystickFromPoint(t.clientX, t.clientY);
+    }, { passive: false });
+
+    touchJoyZone.addEventListener('touchmove', (e) => {
+      if (joyTouchId === null) return;
+      const t = findTouchById(e.changedTouches, joyTouchId);
+      if (!t) return;
+      e.preventDefault();
+      updateJoystickFromPoint(t.clientX, t.clientY);
+    }, { passive: false });
+
+    const endJoystick = (e) => {
+      if (joyTouchId === null) return;
+      const t = findTouchById(e.changedTouches, joyTouchId);
+      if (!t) return;
+      e.preventDefault();
+      joyTouchId = null;
+      state.touchMoveX = 0;
+      state.touchMoveY = 0;
+      state.touchJoySprint = false;
+      if (touchJoyKnob) touchJoyKnob.style.transform = 'translate(0px, 0px)';
+      if (touchJoyBase) touchJoyBase.classList.toggle('sprinting', state.touchSprintToggle);
+    };
+    touchJoyZone.addEventListener('touchend', endJoystick, { passive: false });
+    touchJoyZone.addEventListener('touchcancel', endJoystick, { passive: false });
+  }
+
+  // 2) Right-Half 360° Touch Aim Pad
+  if (touchAimZone) {
+    touchAimZone.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      if (aimTouchId !== null) return;
+      const t = e.changedTouches[0];
+      aimTouchId = t.identifier;
+      aimLastX = t.clientX;
+      aimLastY = t.clientY;
+    }, { passive: false });
+
+    touchAimZone.addEventListener('touchmove', (e) => {
+      if (aimTouchId === null || state.mode !== 'playing') return;
+      const t = findTouchById(e.changedTouches, aimTouchId);
+      if (!t) return;
+      e.preventDefault();
+      applyTouchAimDelta(t.clientX - aimLastX, t.clientY - aimLastY);
+      aimLastX = t.clientX;
+      aimLastY = t.clientY;
+    }, { passive: false });
+
+    const endAim = (e) => {
+      if (aimTouchId === null) return;
+      const t = findTouchById(e.changedTouches, aimTouchId);
+      if (!t) return;
+      e.preventDefault();
+      aimTouchId = null;
+    };
+    touchAimZone.addEventListener('touchend', endAim, { passive: false });
+    touchAimZone.addEventListener('touchcancel', endAim, { passive: false });
+  }
+
+  // 3) Fire Button (supports hold auto-fire AND simultaneous drag-aim!)
+  if (mBtnFire) {
+    mBtnFire.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      fireTouchId = t.identifier;
+      fireLastX = t.clientX;
+      fireLastY = t.clientY;
+      state.mouseDownLeft = true;
+      mBtnFire.classList.add('pressed');
+      attemptFire();
+    }, { passive: false });
+
+    mBtnFire.addEventListener('touchmove', (e) => {
+      if (fireTouchId === null || state.mode !== 'playing') return;
+      const t = findTouchById(e.changedTouches, fireTouchId);
+      if (!t) return;
+      e.preventDefault();
+      e.stopPropagation();
+      applyTouchAimDelta(t.clientX - fireLastX, t.clientY - fireLastY);
+      fireLastX = t.clientX;
+      fireLastY = t.clientY;
+    }, { passive: false });
+
+    const endFire = (e) => {
+      if (fireTouchId === null) return;
+      const t = findTouchById(e.changedTouches, fireTouchId);
+      if (!t) return;
+      e.preventDefault();
+      e.stopPropagation();
+      fireTouchId = null;
+      state.mouseDownLeft = false;
+      mBtnFire.classList.remove('pressed');
+    };
+    mBtnFire.addEventListener('touchend', endFire, { passive: false });
+    mBtnFire.addEventListener('touchcancel', endFire, { passive: false });
+  }
+
+  // 4) Action Buttons: Zoom, Jump, Reload, Sprint Toggle, Weapon Cycle, Pause
+  if (mBtnZoom) {
+    mBtnZoom.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setZoom(!state.isZoomed);
+    }, { passive: false });
+  }
+
+  if (mBtnJump) {
+    mBtnJump.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      e.stopPropagation();
+      state.jumpBufferTimer = 0.16;
+    }, { passive: false });
+  }
+
+  if (mBtnReload) {
+    mBtnReload.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      e.stopPropagation();
+      weaponSys.startReload();
+    }, { passive: false });
+  }
+
+  if (mBtnSprint) {
+    mBtnSprint.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      e.stopPropagation();
+      state.touchSprintToggle = !state.touchSprintToggle;
+      mBtnSprint.classList.toggle('active', state.touchSprintToggle);
+      if (touchJoyBase) {
+        touchJoyBase.classList.toggle('sprinting', state.touchJoySprint || state.touchSprintToggle);
+      }
+    }, { passive: false });
+  }
+
+  if (mBtnWeapon) {
+    mBtnWeapon.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (weaponSys.cycleWeapon(1)) {
+        updateWeaponHud();
+        updateScopeTelemetryLabels();
+      }
+    }, { passive: false });
+  }
+
+  if (mBtnPause) {
+    const triggerMobilePause = (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      e.stopPropagation();
+      state.mode = 'paused';
+      resetMobileTouchInputs();
+      setZoom(false, true);
+      if (mobileControls) mobileControls.classList.add('hidden');
+      pauseScreen.classList.remove('hidden');
+    };
+    mBtnPause.addEventListener('touchstart', triggerMobilePause, { passive: false });
+    mBtnPause.addEventListener('click', triggerMobilePause);
+  }
+
+  // 5) Direct tap on bottom weapon slots (1~4) in mobile landscape mode
+  weaponSlots.forEach((slotEl) => {
+    slotEl.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const idx = Number(slotEl.dataset.index);
+      if (!Number.isNaN(idx) && weaponSys.selectWeapon(idx)) {
+        updateWeaponHud();
+        updateScopeTelemetryLabels();
+      }
+    }, { passive: false });
   });
 
   // ==================== MAIN ANIMATION LOOP ====================
